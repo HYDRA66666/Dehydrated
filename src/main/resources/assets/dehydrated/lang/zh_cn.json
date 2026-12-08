@@ -1,0 +1,6 @@
+{
+  "tooltip.dehydrated.hydration": "饱水度：%s",
+  "tooltip.dehydrated.saturation": "饱和度：%s",
+  "death.attack.dehydrate": "%1$s 因缺水而死亡",
+  "death.attack.dehydrate.player": "%1$s 在与 %2$s 战斗时因缺水而死亡"
+}

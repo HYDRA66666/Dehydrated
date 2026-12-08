@@ -1,0 +1,6 @@
+{
+  "tooltip.dehydrated.hydration": "Hydration: %s",
+  "tooltip.dehydrated.saturation": "Saturation: %s",
+  "death.attack.dehydrate": "%1$s died of dehydration",
+  "death.attack.dehydrate.player": "%1$s died of dehydration while fighting %2$s"
+}
