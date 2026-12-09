@@ -11,26 +11,22 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.client.gui.overlay.IGuiOverlay;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
 /**
  * 饱水度 HUD：紧挨饥饿值上方绘制的一排 10 个水滴图标。
+ *
+ * <p>绘制挂在 {@code minecraft:food_level} 的 {@code RenderGuiOverlayEvent.Post} 上（见
+ * {@link HydrationClientEvents}），而不是单独注册一个叠加层。饥饿条渲染完时
+ * {@code rightHeight} 恰好停在它上方那一行，且此刻其它 mod 的叠加层都还没画，
+ * 因此水滴条能稳定占住这一行——其它条（如 ParCool 的能量条）只能叠在它上面，
+ * 它们显示/隐藏时也不会再把水滴条顶来顶去。</p>
  *
  * <p>布局完全对齐原版饥饿条：同一右边缘、每格 8px 间距，空气条随 rightHeight 自动上移一行。
  * AppleSkin 风格的消耗暗条、饱和度描边与手持物品预览见 {@link HydrationClientEvents}。</p>
  */
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = DehydratedMOD.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-public final class HydrationOverlay implements IGuiOverlay {
-    public static final HydrationOverlay INSTANCE = new HydrationOverlay();
-
-    public static final ResourceLocation OVERLAY_ID =
-        ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "hydration_level");
+public final class HydrationOverlay {
     public static final ResourceLocation ICONS =
         ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "textures/gui/hydration_icons.png");
     public static final ResourceLocation VANILLA_ICONS =
@@ -56,17 +52,12 @@ public final class HydrationOverlay implements IGuiOverlay {
     private static final int SHAKE_TICKS_PER_LEVEL = 10;
     private static final int SHAKE_BASE_TICKS = 40;
 
-    @SubscribeEvent
-    public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-        event.registerAbove(VanillaGuiOverlay.FOOD_LEVEL.id(), "hydration_level", INSTANCE);
-    }
-
-    @Override
-    public void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int screenWidth, int screenHeight) {
+    /** 由 {@link HydrationClientEvents} 在饥饿条渲染完之后调用。 */
+    public static void render(ForgeGui gui, GuiGraphics graphics, int screenWidth, int screenHeight) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!shouldRender(minecraft, gui)) return;
-
         Player player = minecraft.player;
+        if (player == null) return;
+
         PlayerHydration hydration = player.getCapability(PlayerHydration.CAPABILITY_TOKEN).orElse(null);
         if (hydration == null) return;
 

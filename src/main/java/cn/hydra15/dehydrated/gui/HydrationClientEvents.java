@@ -22,6 +22,7 @@ import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.NamedGuiOverlay;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -29,13 +30,17 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 客户端饱水度显示：AppleSkin 风格的 HUD 装饰（灰色消耗进度条、金色饱和度描边、
+ * 客户端饱水度显示：AppleSkin 风格的 HUD 装饰（灰色消耗进度条、蓝色饱和度描边、
  * 手持物品预览）与物品提示。AppleSkin 的开关通过反射读取，未安装时默认全部开启。
+ *
+ * <p>整个 HUD 都挂在 {@code minecraft:food_level} 的 {@code RenderGuiOverlayEvent.Post}
+ * 上：此刻饥饿条刚画完、其它叠加层都还没画，{@code rightHeight} 稳定停在它上方那一行，
+ * 水滴条因此不会被 ParCool 等 mod 的能量条顶来顶去。</p>
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = DehydratedMOD.MODID, value = Dist.CLIENT)
 public final class HydrationClientEvents {
-    /** 饱和度金色描边（v=0）与消耗进度条（v=18）纹理，采用 AppleSkin 的图标布局。 */
+    /** 饱和度蓝色描边（v=0）与消耗进度条（v=18）纹理，采用 AppleSkin 的图标布局。 */
     public static final ResourceLocation APPLESKIN_ICONS =
         ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "textures/gui/appleskin_icons.png");
 
@@ -52,25 +57,15 @@ public final class HydrationClientEvents {
 
     // ------------------------------------------------------------------ 事件
 
+    /**
+     * 饥饿条渲染完之后立刻画出饱水度 HUD。
+     *
+     * <p>此时 {@link ForgeGui#rightHeight} 恰好是饥饿条上方那一行，且之后的叠加层（空气条、
+     * 其它 mod 的状态条）都会因为我们追加了 {@code ROW_HEIGHT} 而叠在饱水度之上。</p>
+     */
     @SubscribeEvent
-    public static void onRenderPre(RenderGuiOverlayEvent.Pre event) {
-        if (!isHydrationOverlay(event)) return;
-
-        Minecraft minecraft = Minecraft.getInstance();
-        ForgeGui gui = (ForgeGui) minecraft.gui;
-        barLeft = HydrationOverlay.left(event.getWindow().getGuiScaledWidth());
-        barTop = HydrationOverlay.top(gui, event.getWindow().getGuiScaledHeight());
-
-        if (!HydrationOverlay.shouldRender(minecraft, gui)) return;
-        PlayerHydration hydration = hydration(minecraft);
-        if (hydration == null) return;
-
-        if (appleskinExhaustionUnderlay()) drawExhaustion(event.getGuiGraphics(), hydration);
-    }
-
-    @SubscribeEvent
-    public static void onRenderPost(RenderGuiOverlayEvent.Post event) {
-        if (!isHydrationOverlay(event)) return;
+    public static void onRenderFoodOverlay(RenderGuiOverlayEvent.Post event) {
+        if (!isFoodOverlay(event)) return;
 
         Minecraft minecraft = Minecraft.getInstance();
         ForgeGui gui = (ForgeGui) minecraft.gui;
@@ -78,8 +73,16 @@ public final class HydrationClientEvents {
         PlayerHydration hydration = hydration(minecraft);
         if (hydration == null) return;
 
-        if (appleskinSaturationOverlay()) drawSaturation(event.getGuiGraphics(), 0.0F, hydration.saturation, 1.0F);
-        if (appleskinHeldItemValues()) drawHeldItemPreview(minecraft, event.getGuiGraphics(), hydration);
+        GuiGraphics graphics = event.getGuiGraphics();
+        int width = event.getWindow().getGuiScaledWidth();
+        int height = event.getWindow().getGuiScaledHeight();
+        barLeft = HydrationOverlay.left(width);
+        barTop = HydrationOverlay.top(gui, height);
+
+        if (appleskinExhaustionUnderlay()) drawExhaustion(graphics, hydration);
+        HydrationOverlay.render(gui, graphics, width, height);
+        if (appleskinSaturationOverlay()) drawSaturation(graphics, 0.0F, hydration.saturation, 1.0F);
+        if (appleskinHeldItemValues()) drawHeldItemPreview(minecraft, graphics, hydration);
     }
 
     @SubscribeEvent
@@ -199,9 +202,9 @@ public final class HydrationClientEvents {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    private static boolean isHydrationOverlay(RenderGuiOverlayEvent event) {
+    private static boolean isFoodOverlay(RenderGuiOverlayEvent event) {
         NamedGuiOverlay overlay = event.getOverlay();
-        return overlay != null && HydrationOverlay.OVERLAY_ID.equals(overlay.id());
+        return overlay != null && VanillaGuiOverlay.FOOD_LEVEL.id().equals(overlay.id());
     }
 
     private static PlayerHydration hydration(Minecraft minecraft) {
