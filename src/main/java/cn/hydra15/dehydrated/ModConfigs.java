@@ -6,7 +6,6 @@ public class ModConfigs {
 
     public static final ForgeConfigSpec.Builder serverConfigBuilder = new ForgeConfigSpec.Builder();
 
-
     public static class HydrationConsumption {
         public static final ForgeConfigSpec.DoubleValue rateModifier;
         public static final ForgeConfigSpec.DoubleValue superhotDimensionRateModifier;

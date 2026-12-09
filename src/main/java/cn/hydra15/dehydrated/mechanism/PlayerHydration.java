@@ -18,9 +18,8 @@ import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 import net.minecraftforge.common.util.LazyOptional;
 
-@NoArgsConstructor 
-public final class PlayerHydration implements ICapabilitySerializable<CompoundTag>
-{
+@NoArgsConstructor
+public final class PlayerHydration implements ICapabilitySerializable<CompoundTag> {
     public static final ResourceLocation CAPABILITY_ID = ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "hydration");
     public static final Capability<PlayerHydration> CAPABILITY_TOKEN = CapabilityManager.get(new CapabilityToken<PlayerHydration>() {});
 
@@ -50,7 +49,7 @@ public final class PlayerHydration implements ICapabilitySerializable<CompoundTa
 
     private LazyOptional<PlayerHydration> optional = LazyOptional.of(() -> this);
 
-    public PlayerHydration(int hydration, float saturation) { 
+    public PlayerHydration(int hydration, float saturation) {
         this.hydration = hydration;
         this.saturation = saturation;
     }
@@ -80,7 +79,7 @@ public final class PlayerHydration implements ICapabilitySerializable<CompoundTa
 
     @Override
     public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
-        return cap == CAPABILITY_TOKEN ? optional.cast() : LazyOptional.empty();        
+        return cap == CAPABILITY_TOKEN ? optional.cast() : LazyOptional.empty();
     }
 
     @Override
@@ -97,14 +96,14 @@ public final class PlayerHydration implements ICapabilitySerializable<CompoundTa
         saturation = Mth.clamp(nbt.getFloat(NBT_SATURATION), 0.0F, MAX_SATURATION);
     }
 
-    public void copy(PlayerHydration other) { 
+    public void copy(PlayerHydration other) {
         this.hydration = other.hydration;
-        this.saturation = other.saturation; 
+        this.saturation = other.saturation;
         this.exhaustion = other.exhaustion;
         this.lastFoodExhaustion = other.lastFoodExhaustion;
     }
 
-    public void reset() { 
+    public void reset() {
         this.hydration = DEFAULT_HYDRATION;
         this.saturation = DEFAULT_SATURATION;
         this.exhaustion = DEFAULT_EXHAUSTION;

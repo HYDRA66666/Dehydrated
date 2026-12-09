@@ -15,8 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * and everything that has to travel between the two sides lives in {@code network}.</p>
  */
 @Mod(DehydratedMOD.MODID)
-public class DehydratedMOD
-{
+public class DehydratedMOD {
     public static final String MODID = "dehydrated";
 
     @SuppressWarnings("removal")

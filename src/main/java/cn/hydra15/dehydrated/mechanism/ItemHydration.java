@@ -38,5 +38,4 @@ public record ItemHydration(int hydration, float saturation) {
         return registry.get(itemId);
     }
 
-
 }

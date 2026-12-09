@@ -24,8 +24,7 @@ public class ModEventHandler {
     }
 
     @SubscribeEvent
-    public static void registerNetworkChannel(FMLCommonSetupEvent event)
-    {
+    public static void registerNetworkChannel(FMLCommonSetupEvent event) {
         DehydratedMOD.NETWORK_CHANNEL.messageBuilder(
             HydrationSyncMsg.class, 
             DehydratedMOD.NETWORK_MSGTYPE_NEXTID, NetworkDirection.PLAY_TO_CLIENT

@@ -22,16 +22,14 @@ import net.minecraftforge.network.PacketDistributor;
 public final class HydrationEventHandler {
 
     @SubscribeEvent
-    public static void attachCapability(AttachCapabilitiesEvent<Entity> event)
-    {
+    public static void attachCapability(AttachCapabilitiesEvent<Entity> event) {
         if (!(event.getObject() instanceof Player player)) return;
-        if (player.getCapability(PlayerHydration.CAPABILITY_TOKEN).isPresent())return;
+        if (player.getCapability(PlayerHydration.CAPABILITY_TOKEN).isPresent()) return;
         event.addCapability(PlayerHydration.CAPABILITY_ID, new PlayerHydration());
     }
 
     @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event)
-    {
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
         if (player.isSpectator() || player.isDeadOrDying() || player.getAbilities().invulnerable) return;
 
@@ -112,24 +110,21 @@ public final class HydrationEventHandler {
 
 
     @SubscribeEvent
-    public static void onClone(PlayerEvent.Clone event)
-    {
+    public static void onClone(PlayerEvent.Clone event) {
         Player original = event.getOriginal();
         original.reviveCaps();
 
         original.getCapability(PlayerHydration.CAPABILITY_TOKEN).ifPresent(oldData ->
-            event.getEntity().getCapability(PlayerHydration.CAPABILITY_TOKEN).ifPresent(newData ->
-                {
-                    if (event.isWasDeath()) newData.reset();
-                    else newData.copy(oldData);
-                }
-            )
+            event.getEntity().getCapability(PlayerHydration.CAPABILITY_TOKEN).ifPresent(newData -> {
+                if (event.isWasDeath()) newData.reset();
+                else newData.copy(oldData);
+            })
         );
 
         original.invalidateCaps();
     }
 
-    @SubscribeEvent 
+    @SubscribeEvent
     public static void onItemUseFinisth(LivingEntityUseItemEvent.Finish event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ItemHydration itemHydration = ItemHydration.get(player.level().registryAccess(), event.getItem());
