@@ -74,8 +74,8 @@ public final class HydrationEventHandler {
             float lastFoodExhaustion = hydration.lastFoodExhaustion == null ? currentFoodExhaustion : hydration.lastFoodExhaustion;
 
             float modifier = 1.0F;
-            modifier *= ModConfigs.HydrationConsumption.rateModifier.get();
-            if (player.level().dimensionType().ultraWarm()) modifier *= ModConfigs.HydrationConsumption.superhotDimensionRateModifier.get();
+            modifier *= ModConfigs.HydrationConsumption_rateModifier.get();
+            if (player.level().dimensionType().ultraWarm()) modifier *= ModConfigs.HydrationConsumption_superhotDimensionRateModifier.get();
             modifier *= hcBiomeMidifier(player.level().getBiome(player.blockPosition()).value());
 
             float delta = currentFoodExhaustion - lastFoodExhaustion;

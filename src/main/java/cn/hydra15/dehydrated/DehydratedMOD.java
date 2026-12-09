@@ -20,7 +20,7 @@ public class DehydratedMOD {
 
     @SuppressWarnings("removal")
     public DehydratedMOD() {
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ModConfigs.serverConfigBuilder.build());
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ModConfigs.SERVER_SPEC);
     }
 
     public static final String NETWORK_PROTOCOL_VERSION = "dehydrated:1";

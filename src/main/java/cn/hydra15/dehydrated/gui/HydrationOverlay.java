@@ -52,6 +52,10 @@ public final class HydrationOverlay implements IGuiOverlay {
 
     private static final RandomSource RANDOM = RandomSource.create();
 
+    /** 抖动间隔：水量越低抖得越频繁，但整体大幅放慢（空水时约 2 秒一次）。 */
+    private static final int SHAKE_TICKS_PER_LEVEL = 10;
+    private static final int SHAKE_BASE_TICKS = 40;
+
     @SubscribeEvent
     public static void registerOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAbove(VanillaGuiOverlay.FOOD_LEVEL.id(), "hydration_level", INSTANCE);
@@ -80,7 +84,7 @@ public final class HydrationOverlay implements IGuiOverlay {
             int level = i * 2 + 1;
             int x = iconX(left, i);
             int y = top;
-            if (shake && gui.getGuiTicks() % (hydration.hydration * 3 + 1) == 0) y += RANDOM.nextInt(3) - 1;
+            if (shake && gui.getGuiTicks() % (hydration.hydration * SHAKE_TICKS_PER_LEVEL + SHAKE_BASE_TICKS) == 0) y += RANDOM.nextInt(3) - 1;
 
             graphics.blit(ICONS, x, y, U_EMPTY, 0, ICON_SIZE, ICON_SIZE, TEX_WIDTH, TEX_HEIGHT);
 

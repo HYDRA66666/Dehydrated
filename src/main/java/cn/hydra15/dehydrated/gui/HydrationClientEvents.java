@@ -4,16 +4,14 @@ import cn.hydra15.dehydrated.DehydratedMOD;
 import cn.hydra15.dehydrated.mechanism.ItemHydration;
 import cn.hydra15.dehydrated.mechanism.PlayerHydration;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.datafixers.util.Either;
 import java.lang.reflect.Field;
 import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -21,22 +19,29 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderTooltipEvent;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.NamedGuiOverlay;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 客户端饱水度显示：AppleSkin 风格的 HUD 装饰（消耗暗条、饱和度描边、手持物品预览）
- * 与物品提示。AppleSkin 的开关通过反射读取，未安装 AppleSkin 时默认全部开启。
+ * 客户端饱水度显示：AppleSkin 风格的 HUD 装饰（灰色消耗进度条、金色饱和度描边、
+ * 手持物品预览）与物品提示。AppleSkin 的开关通过反射读取，未安装时默认全部开启。
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = DehydratedMOD.MODID, value = Dist.CLIENT)
 public final class HydrationClientEvents {
+    /** 饱和度金色描边（v=0）与消耗进度条（v=18）纹理，采用 AppleSkin 的图标布局。 */
+    public static final ResourceLocation APPLESKIN_ICONS =
+        ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "textures/gui/appleskin_icons.png");
+
+    private static final int ICON_SIZE = HydrationOverlay.ICON_SIZE;
+    private static final int BAR_WIDTH = 81;          // 10 个图标 × 8px 间距 + 1
+    private static final int EXHAUSTION_BAR_V = 18;
     private static final float FLASH_STEP = 0.125F;
 
     private static int barLeft;
@@ -60,7 +65,7 @@ public final class HydrationClientEvents {
         PlayerHydration hydration = hydration(minecraft);
         if (hydration == null) return;
 
-        if (appleskinExhaustionUnderlay()) drawExhaustionUnderlay(event.getGuiGraphics(), hydration);
+        if (appleskinExhaustionUnderlay()) drawExhaustion(event.getGuiGraphics(), hydration);
     }
 
     @SubscribeEvent
@@ -73,7 +78,7 @@ public final class HydrationClientEvents {
         PlayerHydration hydration = hydration(minecraft);
         if (hydration == null) return;
 
-        if (appleskinSaturationOverlay()) drawSaturationOverlay(event.getGuiGraphics(), hydration);
+        if (appleskinSaturationOverlay()) drawSaturation(event.getGuiGraphics(), 0.0F, hydration.saturation, 1.0F);
         if (appleskinHeldItemValues()) drawHeldItemPreview(minecraft, event.getGuiGraphics(), hydration);
     }
 
@@ -91,64 +96,62 @@ public final class HydrationClientEvents {
     }
 
     @SubscribeEvent
-    public static void onItemTooltip(ItemTooltipEvent event) {
+    public static void onGatherTooltipComponents(RenderTooltipEvent.GatherComponents event) {
         if (!appleskinItemTooltip()) return;
 
         ItemStack stack = event.getItemStack();
         if (stack.isEmpty()) return;
 
-        Level level = event.getEntity() != null ? event.getEntity().level() : Minecraft.getInstance().level;
+        Level level = Minecraft.getInstance().level;
         if (level == null) return;
 
         ItemHydration value = ItemHydration.get(level.registryAccess(), stack);
         if (value == null) return;
+        if (value.hydration() == 0 && value.saturation() == 0.0F) return;
 
-        List<Component> tooltip = event.getToolTip();
-        tooltip.add(Component.empty());
-
-        if (value.hydration() != 0) {
-            tooltip.add(Component.translatable("tooltip.dehydrated.hydration", signed(value.hydration()))
-                    .withStyle(value.hydration() > 0 ? ChatFormatting.BLUE : ChatFormatting.RED));
-        }
-        if (value.saturation() != 0.0F) {
-            tooltip.add(Component.translatable("tooltip.dehydrated.saturation", signed(value.saturation()))
-                    .withStyle(value.saturation() > 0.0F ? ChatFormatting.GOLD : ChatFormatting.RED));
-        }
+        event.getTooltipElements().add(Either.right(new HydrationTooltip.Data(value.hydration(), value.saturation())));
     }
 
     // ------------------------------------------------------------------ 绘制
 
-    private static void drawExhaustionUnderlay(GuiGraphics graphics, PlayerHydration hydration) {
+    /** 灰色消耗进度条：贴着右边缘，随 exhaustion 增长向左延伸（AppleSkin 底纹）。 */
+    private static void drawExhaustion(GuiGraphics graphics, PlayerHydration hydration) {
         float ratio = Mth.clamp(hydration.exhaustion / HydrationOverlay.EXHAUSTION_PER_HYDRATION, 0.0F, 1.0F);
-        if (ratio <= 0.0F || hydration.hydration <= 0) return;
+        int width = (int) (ratio * BAR_WIDTH);
+        if (width <= 0) return;
 
-        int filledIcons = (hydration.hydration + 1) / 2;
-        int x0 = HydrationOverlay.iconX(barLeft, filledIcons - 1);
-        int alpha = (int) (ratio * 0x66) << 24;
-
-        graphics.fill(x0, barTop, barLeft, barTop + HydrationOverlay.ICON_SIZE, alpha);
-    }
-
-    private static void drawSaturationOverlay(GuiGraphics graphics, PlayerHydration hydration) {
-        if (hydration.saturation <= 0.0F) return;
-        int covered = Math.min(Mth.ceil(hydration.saturation / 2.0F), HydrationOverlay.ICON_COUNT);
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1.0F, 0.85F, 0.25F, 0.85F);
-
-        for (int i = 0; i < covered; i++) {
-            graphics.blit(HydrationOverlay.ICONS, HydrationOverlay.iconX(barLeft, i), barTop,
-                    HydrationOverlay.U_EMPTY, 0,
-                    HydrationOverlay.ICON_SIZE, HydrationOverlay.ICON_SIZE,
-                    HydrationOverlay.TEX_WIDTH, HydrationOverlay.TEX_HEIGHT);
-        }
-
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.disableBlend();
+        RenderSystem.setShaderTexture(0, APPLESKIN_ICONS);
+        enableAlpha(0.75F);
+        graphics.blit(APPLESKIN_ICONS, barLeft - width, barTop, BAR_WIDTH - width, EXHAUSTION_BAR_V, width, ICON_SIZE);
+        disableAlpha();
         RenderSystem.setShaderTexture(0, HydrationOverlay.VANILLA_ICONS);
     }
 
+    /** 饱和度金色描边：为 [startLevel, endLevel) 区间内的水滴描上金边。 */
+    private static void drawSaturation(GuiGraphics graphics, float startLevel, float endLevel, float alpha) {
+        float from = Mth.clamp(startLevel, 0.0F, 20.0F);
+        float to = Mth.clamp(endLevel, 0.0F, 20.0F);
+        if (to <= from) return;
+
+        int startBar = (int) (from / 2.0F);
+        int endBar = (int) Math.ceil(to / 2.0F);
+
+        RenderSystem.setShaderTexture(0, APPLESKIN_ICONS);
+        enableAlpha(alpha);
+        for (int i = startBar; i < endBar; i++) {
+            int x = HydrationOverlay.iconX(barLeft, i);
+            float effective = (to / 2.0F) - i;
+            int u = 0;
+            if (effective >= 1.0F) u = 3 * ICON_SIZE;
+            else if (effective > 0.5F) u = 2 * ICON_SIZE;
+            else if (effective > 0.25F) u = ICON_SIZE;
+            graphics.blit(APPLESKIN_ICONS, x, barTop, u, 0, ICON_SIZE, ICON_SIZE);
+        }
+        disableAlpha();
+        RenderSystem.setShaderTexture(0, HydrationOverlay.VANILLA_ICONS);
+    }
+
+    /** 手持物品预览：闪烁显示将增加的水滴与饱和度金边。 */
     private static void drawHeldItemPreview(Minecraft minecraft, GuiGraphics graphics, PlayerHydration hydration) {
         if (flashAlpha <= 0.01F) return;
         Player player = minecraft.player;
@@ -162,41 +165,39 @@ public final class HydrationClientEvents {
         }
         if (value == null) return;
 
-        int level = hydration.hydration;
-        int result = Mth.clamp(level + value.hydration(), 0, HydrationOverlay.MAX_HYDRATION);
-        if (result == level) return;
-
         float alpha = flashAlpha * 0.75F;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
 
-        if (result > level) {
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
+        // 增加的水滴图标
+        if (value.hydration() > 0) {
+            int level = hydration.hydration;
+            int result = Mth.clamp(level + value.hydration(), 0, HydrationOverlay.MAX_HYDRATION);
+            RenderSystem.setShaderTexture(0, HydrationOverlay.ICONS);
+            enableAlpha(alpha);
             for (int points = level + 1; points <= result; points++) {
                 int icon = (points - 1) / 2;
                 int u = points % 2 == 0 ? HydrationOverlay.U_FULL : HydrationOverlay.U_HALF;
                 graphics.blit(HydrationOverlay.ICONS, HydrationOverlay.iconX(barLeft, icon), barTop,
-                        u, 0, HydrationOverlay.ICON_SIZE, HydrationOverlay.ICON_SIZE,
-                        HydrationOverlay.TEX_WIDTH, HydrationOverlay.TEX_HEIGHT);
+                        u, 0, ICON_SIZE, ICON_SIZE, HydrationOverlay.TEX_WIDTH, HydrationOverlay.TEX_HEIGHT);
             }
-        } else {
-            RenderSystem.setShaderColor(0.9F, 0.2F, 0.2F, alpha);
-            int firstIcon = result / 2;
-            int lastIcon = Math.min((level - 1) / 2, HydrationOverlay.ICON_COUNT - 1);
-            for (int icon = firstIcon; icon <= lastIcon; icon++) {
-                graphics.blit(HydrationOverlay.ICONS, HydrationOverlay.iconX(barLeft, icon), barTop,
-                        HydrationOverlay.U_FULL, 0,
-                        HydrationOverlay.ICON_SIZE, HydrationOverlay.ICON_SIZE,
-                        HydrationOverlay.TEX_WIDTH, HydrationOverlay.TEX_HEIGHT);
-            }
+            disableAlpha();
         }
 
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderTexture(0, HydrationOverlay.VANILLA_ICONS);
+        // 增加的饱和度金边
+        if (value.saturation() > 0) drawSaturation(graphics, hydration.saturation, hydration.saturation + value.saturation(), alpha);
     }
 
     // ------------------------------------------------------------------ 工具
+
+    private static void enableAlpha(float alpha) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
+    }
+
+    private static void disableAlpha() {
+        RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
 
     private static boolean isHydrationOverlay(RenderGuiOverlayEvent event) {
         NamedGuiOverlay overlay = event.getOverlay();
@@ -206,20 +207,6 @@ public final class HydrationClientEvents {
     private static PlayerHydration hydration(Minecraft minecraft) {
         Player player = minecraft.player;
         return player == null ? null : player.getCapability(PlayerHydration.CAPABILITY_TOKEN).orElse(null);
-    }
-
-    private static String signed(int value) {
-        return (value > 0 ? "+" : "") + value;
-    }
-
-    private static String signed(float value) {
-        return (value > 0.0F ? "+" : "") + format(value);
-    }
-
-    private static String format(float value) {
-        return value == (float) Math.floor(value)
-                ? String.valueOf((int) value)
-                : String.format(Locale.ROOT, "%.1f", value);
     }
 
     // ------------------------------------------------------------------ AppleSkin
