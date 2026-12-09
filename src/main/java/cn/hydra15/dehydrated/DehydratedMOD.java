@@ -1,8 +1,11 @@
 package cn.hydra15.dehydrated;
 
-import cn.hydra15.dehydrated.config.DehydratedConfig;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
  * Entry point of the Dehydrated mod.
@@ -14,14 +17,20 @@ import net.minecraftforge.fml.common.Mod;
 @Mod(DehydratedMOD.MODID)
 public class DehydratedMOD
 {
-    /** Must match the "mod_id" gradle property and the mods.toml entry. */
     public static final String MODID = "dehydrated";
 
-    // ModLoadingContext.get() is deprecated for removal since 1.21.1. Forge 47.x has no
-    // constructor injection yet, so this stays until the mod is ported to a newer loader.
     @SuppressWarnings("removal")
-    public DehydratedMOD()
-    {
-        DehydratedConfig.register(ModLoadingContext.get());
+    public DehydratedMOD() {
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ModConfigs.serverConfigBuilder.build());
     }
+
+    public static final String NETWORK_PROTOCOL_VERSION = "dehydrated:1";
+    public static final int NETWORK_MSGTYPE_NEXTID = 0;
+
+    public static final SimpleChannel NETWORK_CHANNEL = NetworkRegistry.newSimpleChannel(
+        ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "main"),
+        () -> NETWORK_PROTOCOL_VERSION,
+        NETWORK_PROTOCOL_VERSION::equals,
+        NETWORK_PROTOCOL_VERSION::equals
+    );
 }
