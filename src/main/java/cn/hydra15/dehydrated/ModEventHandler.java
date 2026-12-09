@@ -3,6 +3,7 @@ package cn.hydra15.dehydrated;
 import cn.hydra15.dehydrated.mechanism.HydrationSyncMsg;
 import cn.hydra15.dehydrated.mechanism.ItemHydration;
 import cn.hydra15.dehydrated.mechanism.PlayerHydration;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
@@ -24,7 +25,10 @@ public class ModEventHandler {
     }
 
     @SubscribeEvent
-    public static void registerNetworkChannel(FMLCommonSetupEvent event) {
+    public static void commonSetup(FMLCommonSetupEvent event) {
+        // 让可饮用药水（含水瓶）可堆叠到 16，依赖 accesstransformer.cfg 放开 maxStackSize
+        Items.POTION.maxStackSize = 16;
+
         DehydratedMOD.NETWORK_CHANNEL.messageBuilder(
             HydrationSyncMsg.class, 
             DehydratedMOD.NETWORK_MSGTYPE_NEXTID, NetworkDirection.PLAY_TO_CLIENT
