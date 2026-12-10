@@ -38,21 +38,25 @@ public final class HydrationEventHandler {
 
     private static float hcBiomeMidifier(Biome biome) {
         final float TEMP_OFFSET = -0.8F;
+        final float TEMP_SCALE = 1.0F;
+        final float TEMP_MODIFIER = 1.0F;
         final float TEMPMOD_MIN = 0.3F;
         final float TEMPMOD_MAX = 5.0F;
 
         final float HUD_OFFSET = -0.5F;
+        final float HUD_SCALE = 2.0F;
+        final float HUD_MODIFIER = 1.0F;
         final float HMDMOD_MIN = 0.3F;
         final float HMDMOD_MAX = 5.0F;
 
         float temperture = biome.getBaseTemperature();
         temperture += TEMP_OFFSET;
-        temperture = (float)Math.pow(temperture, 2);
+        temperture = (float)Math.pow(temperture * TEMP_SCALE, 2) * TEMP_MODIFIER;
         temperture = Mth.clamp(temperture, TEMPMOD_MIN, TEMPMOD_MAX);
 
         float humidity = biome.getModifiedClimateSettings().downfall();
         humidity += HUD_OFFSET;
-        humidity = (float)Math.exp(humidity);
+        humidity = (float)Math.exp(humidity * HUD_SCALE) * HUD_MODIFIER;
         humidity = Mth.clamp(humidity, HMDMOD_MIN, HMDMOD_MAX);
 
         return temperture / humidity;
