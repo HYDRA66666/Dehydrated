@@ -1,16 +1,11 @@
 package cn.hydra15.dehydrated.gui;
 
 import cn.hydra15.dehydrated.DehydratedMOD;
-import cn.hydra15.dehydrated.mechanism.ItemHydration;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
@@ -20,20 +15,19 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * 物品提示中的饱水度 / 饱和度图标。
  *
- * <p>饱水度用蓝色水滴图标，饱和度用深蓝描边图标；负值用棋盘格打孔的水滴 / 描边表示。</p>
+ * <p>两行图标都取自 {@link HydrationOverlay#ICONS}：第四行是 9x9 的水滴（+1 / +2 / -1 / -2），
+ * 第五行是 7x7 的饱和度图标（+1 / +2 / -1 / -2）。每 2 点画一个图标，不足 2 点的余数用 1 点图标收尾。</p>
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = DehydratedMOD.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class HydrationTooltip {
-    /** 负值图标纹理：v=0 为三块水滴，v=9 为四档描边（均为棋盘格打孔）。 */
-    public static final ResourceLocation NEG_ICONS =
-        ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "textures/gui/hydration_tooltip_neg.png");
-    public static final int NEG_TEX_WIDTH = 36;
-    public static final int NEG_TEX_HEIGHT = 18;
-    public static final int NEG_BORDER_V = 9;
-
-    private static final int ICON = 9;
-    private static final int PITCH = 9;
+    private static final int WATER_ICON = HydrationOverlay.ICON_SIZE;
+    private static final int WATER_PITCH = 9;
+    private static final int SATURATION_ICON = HydrationOverlay.TOOLTIP_SATURATION_SIZE;
+    private static final int SATURATION_PITCH = 7;
+    /** 每行图标占用的高度；7x7 的饱和度图标垂直居中在 10px 行内。 */
+    private static final int ROW_HEIGHT = 10;
+    private static final float POINTS_PER_ICON = 2.0F;
 
     private HydrationTooltip() {
     }
@@ -60,15 +54,15 @@ public final class HydrationTooltip {
         @Override
         public int getHeight() {
             int rows = (hydration != 0 ? 1 : 0) + (saturation != 0.0F ? 1 : 0);
-            return rows * 10 + 2;
+            return rows * ROW_HEIGHT + 2;
         }
 
         @Override
         public int getWidth(Font font) {
-            int icons = Math.max(
-                hydration != 0 ? (int) Math.ceil(Math.abs(hydration) / 2.0) : 0,
-                saturation != 0.0F ? (int) Math.ceil(Math.abs(saturation) / 2.0) : 0);
-            return icons * PITCH + 2;
+            int width = 0;
+            if (hydration != 0) width = Math.max(width, iconCount(hydration) * WATER_PITCH);
+            if (saturation != 0.0F) width = Math.max(width, iconCount(saturation) * SATURATION_PITCH);
+            return width + 2;
         }
 
         @Override
@@ -79,45 +73,50 @@ public final class HydrationTooltip {
 
             int cursorY = y + 1;
             if (hydration != 0) {
-                drawHydration(graphics, x, cursorY, hydration);
-                cursorY += 10;
+                drawWater(graphics, x, cursorY, hydration);
+                cursorY += ROW_HEIGHT;
             }
-            if (saturation != 0.0F) drawSaturation(graphics, x, cursorY, saturation);
+            if (saturation != 0.0F) {
+                drawSaturation(graphics, x, cursorY + (ROW_HEIGHT - SATURATION_ICON) / 2, saturation);
+            }
 
             RenderSystem.disableBlend();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
-        private static void drawHydration(GuiGraphics graphics, int x, int y, int value) {
+        /** 每 2 点一个图标，最后一个不足 2 点的用 +1 / -1 图标。 */
+        private static void drawWater(GuiGraphics graphics, int x, int y, int value) {
             boolean negative = value < 0;
             int abs = Math.abs(value);
-            int count = (int) Math.ceil(abs / 2.0);
-            ResourceLocation tex = negative ? NEG_ICONS : HydrationOverlay.ICONS;
-            int texW = negative ? NEG_TEX_WIDTH : HydrationOverlay.TEX_WIDTH;
-            int texH = negative ? NEG_TEX_HEIGHT : HydrationOverlay.TEX_HEIGHT;
+            int count = iconCount(abs);
             for (int i = 0; i < count; i++) {
-                int remaining = abs - i * 2;
-                int u = remaining >= 2 ? HydrationOverlay.U_FULL : HydrationOverlay.U_HALF;
-                graphics.blit(tex, x + i * PITCH, y, u, 0, ICON, ICON, texW, texH);
+                boolean full = abs - i * 2 >= 2;
+                int u = negative
+                    ? (full ? HydrationOverlay.U_TOOLTIP_WATER_SUB_2 : HydrationOverlay.U_TOOLTIP_WATER_SUB_1)
+                    : (full ? HydrationOverlay.U_TOOLTIP_WATER_ADD_2 : HydrationOverlay.U_TOOLTIP_WATER_ADD_1);
+                graphics.blit(HydrationOverlay.ICONS, x + i * WATER_PITCH, y, u, HydrationOverlay.V_TOOLTIP_WATER,
+                    WATER_ICON, WATER_ICON, HydrationOverlay.TEX_WIDTH, HydrationOverlay.TEX_HEIGHT);
             }
         }
 
+        /** 每 2 点一个图标，最后一个不足 2 点的用 +1 / -1 图标。 */
         private static void drawSaturation(GuiGraphics graphics, int x, int y, float value) {
             boolean negative = value < 0.0F;
             float abs = Math.abs(value);
-            int count = (int) Math.ceil(abs / 2.0);
-            ResourceLocation tex = negative ? NEG_ICONS : HydrationClientEvents.APPLESKIN_ICONS;
-            int v = negative ? NEG_BORDER_V : 0;
-            int texW = negative ? NEG_TEX_WIDTH : 256;
-            int texH = negative ? NEG_TEX_HEIGHT : 256;
+            int count = iconCount(abs);
             for (int i = 0; i < count; i++) {
-                float effective = (abs / 2.0F) - i;
-                int u = 0;
-                if (effective >= 1.0F) u = 3 * ICON;
-                else if (effective > 0.5F) u = 2 * ICON;
-                else if (effective > 0.25F) u = ICON;
-                graphics.blit(tex, x + i * PITCH, y, u, v, ICON, ICON, texW, texH);
+                boolean full = abs - i * 2.0F >= 2.0F;
+                int u = negative
+                    ? (full ? HydrationOverlay.U_TOOLTIP_SATURATION_SUB_2 : HydrationOverlay.U_TOOLTIP_SATURATION_SUB_1)
+                    : (full ? HydrationOverlay.U_TOOLTIP_SATURATION_ADD_2 : HydrationOverlay.U_TOOLTIP_SATURATION_ADD_1);
+                graphics.blit(HydrationOverlay.ICONS, x + i * SATURATION_PITCH, y, u,
+                    HydrationOverlay.V_TOOLTIP_SATURATION, SATURATION_ICON, SATURATION_ICON,
+                    HydrationOverlay.TEX_WIDTH, HydrationOverlay.TEX_HEIGHT);
             }
+        }
+
+        private static int iconCount(float value) {
+            return (int) Math.ceil(Math.abs(value) / POINTS_PER_ICON);
         }
     }
 }

@@ -20,7 +20,7 @@ public class ModConfigs {
             .defineInRange("rateModifier", 1.0F, 0.0F, Float.MAX_VALUE);
         HydrationConsumption_superhotDimensionRateModifier = builder
             .comment("用于超热纬度（比如下界）的消耗速率乘数。此乘数将在 rateModifier 的基础上生效。")
-            .defineInRange("superhotDimensionRateModifier", 3.0F, 0.0F, Float.MAX_VALUE);
+            .defineInRange("superhotDimensionRateModifier", 1.2F, 0.0F, Float.MAX_VALUE);
 
         builder.pop();
         SERVER_SPEC = builder.build();

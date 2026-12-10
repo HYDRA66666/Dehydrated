@@ -63,8 +63,9 @@ public final class HydrationEventHandler {
         final int HYDRATION_DANMAGE_INTERVAL = 40;
         final float DEHYDRATED_HURT_AMOUNT = 1.0F;
 
+        hydration.timer++;
+
         if (player.level().getDifficulty() == Difficulty.PEACEFUL) {
-            hydration.timer++;
             if (hydration.timer >= PEACEFUL_rEGEN_INTERVAL) {
                 hydration.timer = 0;
                 hydration.accumulate(1, 1.0F);
@@ -86,7 +87,6 @@ public final class HydrationEventHandler {
             hydration.exhaust(delta);
             hydration.lastFoodExhaustion = currentFoodExhaustion;
 
-            hydration.timer++;
             if (hydration.timer >= HYDRATION_DANMAGE_INTERVAL) {
                 hydration.timer = 0;
                 if (hydration.hydration <= 0) {
