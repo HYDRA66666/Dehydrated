@@ -20,13 +20,21 @@ Dehydrated 是一个 Minecraft Forge Mod，它为游戏添加了一套简单的�
 
 本模组中，每 tick 的水量疲劳值的累计数值为：
 
-    Δ水量疲劳值 = Δ饱食度疲劳值 x 群系系数 x (配置文件中的)rateModifier x [若在下界等超热维度中] (配置文件中的)superhotDimensionRateModifier
+$$
+\Delta \text{水量疲劳值} = \Delta \text{饱食度疲劳值} \times \text{群系系数} \times \text{rateModifier} \times \left[\text{若在下界等超热维度中}\right]\ \text{superhotDimensionRateModifier}
+$$
 
-其中 `群系系数` 由玩家所在群系的降雨量与温度基准值确定，计算公式为：
+> 其中 `rateModifier` 与 `superhotDimensionRateModifier` 均取自配置文件。
 
-    群系系数 = clamp([(温度基准值 - 0.8) ^ 2], 0.3, 5) / clamp({[(降雨量 - 0.5) * 2] ^ e}, 0.3, 5)
+`群系系数` 由玩家所在群系的降雨量与温度基准值确定，计算公式为：
 
-> clamp(x, a, b) 的功能是将 x 的值限定在 [a, b] 的范围内，超出范围的数值将被截断到对应界限上
+$$
+\text{群系系数} = \frac{\operatorname{clamp}\left((T - 0.8)^2,\ 0.3,\ 5\right)}{\operatorname{clamp}\left(e^{2R - 1.0},\ 0.3,\ 5\right)}
+$$
+
+> 其中 $T$ 为群系的温度基准值，$R$ 为群系的降雨量，$e$ 为自然对数的底数。
+>
+> $\operatorname{clamp}(x, a, b)$ 的功能是将 $x$ 的值限定在 $[a, b]$ 的范围内，超出范围的数值将被截断到对应界限上
 
 这意味着温度越接近 0.8 且降雨量越高的群系中水量消耗越小，寒冷、炎热和干燥的群系均将增加水量消耗。
 
@@ -40,3 +48,11 @@ Dehydrated 是一个 Minecraft Forge Mod，它为游戏添加了一套简单的�
 
 1. 本模组将始终渲染 Appleskin 风格的三数值水量 UI，而不会检查 Appleskin 是否存在。在没有 Appleskin 的客户端中使用本模组可能会有 UI 风格上的割裂感。
 2. 本模组未对回血机制做任何修改，这意味着即使人物水量不满，人物也能通过填满饱食度回血。但是，原版回血机制会在回血过程中会大量消耗饱食度，因此在此过程中也会消耗大量水量，所以可能会出现回血把水量耗尽的情况。
+
+## Credits
+
+### Third party assets
+
+本模组借用了 Thirst Was Taken 模组的水滴图表贴图，并在此基础上做了修正与完善
+
+`src/main/resources/assets/dehydrated/textures/gui/thirst_icons.png` : Droplet icons modified from [Thirst Was Taken](https://github.com/ghen-git/Thirst-Mod) (`assets/thirst/textures/gui/thirst_icons.png`), MIT License.
