@@ -29,10 +29,10 @@ $$
 `群系系数` 由玩家所在群系的降雨量与温度基准值确定，计算公式为：
 
 $$
-\text{群系系数} = \frac{\text{clamp}\left(\text{T\_MULTIPLIE}\cdot(\text{T\_SCALE}\cdot T + \text{T\_SHIFT})^2 + \text{T\_CONSTANT},\ \text{T\_MIN},\ \text{T\_MAX}\right)}{\text{clamp}\left(\text{R\_MULTIPLIE}\cdot e^{\text{R\_SCALE}\cdot R + \text{R\_SHIFT}} + \text{R\_CONSTANT},\ \text{R\_MIN},\ \text{R\_MAX}\right)}
+\text{群系系数} = \frac{\text{clamp}\left(T_{\text{MULTIPLIE}}\cdot(T_{\text{SCALE}}\cdot T + T_{\text{SHIFT}})^2 + T_{\text{CONSTANT}},\ T_{\text{MIN}},\ T_{\text{MAX}}\right)}{\text{clamp}\left(R_{\text{MULTIPLIE}}\cdot e^{R_{\text{SCALE}}\cdot R + R_{\text{SHIFT}}} + R_{\text{CONSTANT}},\ R_{\text{MIN}},\ R_{\text{MAX}}\right)}
 $$
 
-> 其中 $T$ 为群系的温度基准值，$R$ 为群系的降雨量，这两个参数均取自群系数据。$e$ 为自然对数的底数。其余参数均可在配置文件的 `DetailedConsumptionRateModifier` 节中设定。
+> 其中 $T$ 为群系的温度基准值， $R$ 为群系的降雨量，这两个参数均取自群系数据。 $e$ 为自然对数的底数。其余参数均可在配置文件的 `DetailedConsumptionRateModifier` 节中设定。
 >
 > $\text{clamp}(x, a, b)$ 的功能是将 $x$ 的值限定在 $[a, b]$ 的范围内，超出范围的数值将被截断到对应界限上
 
