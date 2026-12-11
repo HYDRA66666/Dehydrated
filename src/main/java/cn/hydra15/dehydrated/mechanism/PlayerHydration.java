@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import cn.hydra15.dehydrated.DehydratedMOD;
-import lombok.NoArgsConstructor;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -18,7 +17,6 @@ import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 import net.minecraftforge.common.util.LazyOptional;
 
-@NoArgsConstructor
 public final class PlayerHydration implements ICapabilitySerializable<CompoundTag> {
     public static final ResourceLocation CAPABILITY_ID = ResourceLocation.fromNamespaceAndPath(DehydratedMOD.MODID, "hydration");
     public static final Capability<PlayerHydration> CAPABILITY_TOKEN = CapabilityManager.get(new CapabilityToken<PlayerHydration>() {});
@@ -48,18 +46,6 @@ public final class PlayerHydration implements ICapabilitySerializable<CompoundTa
     public int timer = 0;
 
     private LazyOptional<PlayerHydration> optional = LazyOptional.of(() -> this);
-
-    public PlayerHydration(int hydration, float saturation) {
-        this.hydration = hydration;
-        this.saturation = saturation;
-    }
-
-    public PlayerHydration(int hydration, float saturation, float exhaustion, Float lastFoodExhaustion) {
-        this.hydration = hydration;
-        this.saturation = saturation;
-        this.exhaustion = exhaustion;
-        this.lastFoodExhaustion = lastFoodExhaustion;
-    }
 
     /** 在原有 exhaustion 的基础上累加新值，并按照规则消耗水量 */
     public void exhaust(float exhaustion) {
