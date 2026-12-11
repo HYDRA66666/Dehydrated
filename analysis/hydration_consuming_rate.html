@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dehydrated · 水分消耗速率曲面</title>
+<style>
+  :root{
+    --bg:#0b0f15; --panel:#121821; --line:#1f2833; --txt:#d7e0ea; --dim:#7f8b9b; --accent:#6ec6ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font:13px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+  #app{display:flex;height:100%}
+
+  /* ---------- 左侧控制面板 ---------- */
+  #panel{width:352px;flex:0 0 352px;height:100%;overflow-y:auto;background:var(--panel);
+    border-right:1px solid var(--line);padding:14px 14px 48px}
+  #panel::-webkit-scrollbar{width:9px}
+  #panel::-webkit-scrollbar-thumb{background:#26323f;border-radius:5px}
+  h1{font-size:14px;margin:0 0 3px;font-weight:600;letter-spacing:.02em}
+  h1 em{font-style:normal;color:var(--accent)}
+  .sub{font-size:11px;color:var(--dim);margin-bottom:10px}
+  .formula{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#8fb6d6;
+    background:#0e141c;border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:4px;line-height:1.7}
+  .formula b{color:#ffd479;font-weight:600}
+  .group-title{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#6f7f92;
+    margin:16px 0 7px;padding-bottom:4px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+  .param{margin-bottom:8px}
+  .param .top{display:flex;justify-content:space-between;align-items:baseline;
+    font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+  .param .top span{color:#a9b8c9}
+  .param .top b{color:#9fd2ff;font-weight:600}
+  .param .top input.val{
+    width:66px;padding:0 4px;margin:-2px -4px -2px 0;background:transparent;
+    border:1px solid transparent;border-radius:4px;color:#9fd2ff;
+    font:600 11.5px ui-monospace,Consolas,monospace;text-align:right;cursor:text
+  }
+  .param .top input.val:hover{border-color:#2c3b4d;background:#0d141c}
+  .param .top input.val:focus{outline:none;border-color:#3f6d8f;background:#0d141c;color:#e8f4ff}
+  input.val::-webkit-outer-spin-button,input.val::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input.val{-moz-appearance:textfield;appearance:textfield}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;
+    background:linear-gradient(90deg,#3f6d8f,#26323f)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5px;
+    border-radius:50%;background:var(--accent);border:2px solid #0b0f15;box-shadow:0 0 0 1px #2d3d4f}
+  input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:#26323f}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--accent);
+    border:2px solid #0b0f15}
+
+  .btnrow{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap}
+  button{background:#1b2633;color:#cfe3f5;border:1px solid #2c3b4d;border-radius:6px;
+    padding:5px 11px;font-size:11.5px;cursor:pointer;font-family:inherit}
+  button:hover{background:#243346;border-color:#3b5470}
+  label.chk{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#a9b8c9;cursor:pointer;user-select:none}
+  label.chk input{accent-color:#6ec6ff;cursor:pointer}
+
+  /* ---------- 群系表格 ---------- */
+  #tableWrap{margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:11px;font-family:ui-monospace,Consolas,monospace}
+  th{position:sticky;top:0;background:var(--panel);color:#6f7f92;font-weight:600;text-align:right;
+    padding:4px 3px;border-bottom:1px solid var(--line);font-size:10px}
+  th:first-child{text-align:left}
+  td{padding:3px 3px;border-bottom:1px solid #171f28;text-align:right;color:#b8c6d4;vertical-align:top}
+  td:first-child{text-align:left;font-family:"Segoe UI",sans-serif;color:#cbd8e5;max-width:170px}
+  tr:hover td{background:#182231;color:#fff}
+  tr.hl td{background:#1d3a52;color:#fff}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
+
+  /* ---------- 画布区 ---------- */
+  #stage{position:relative;flex:1;min-width:0;height:100%;overflow:hidden}
+  #cv{display:block;cursor:grab;touch-action:none}
+  #cv:active{cursor:grabbing}
+  #hint{position:absolute;left:14px;bottom:12px;font-size:11px;color:#5d6c7d;pointer-events:none;
+    background:rgba(10,14,20,.6);padding:4px 9px;border-radius:5px;border:1px solid #1a232d}
+  #tip{position:absolute;pointer-events:none;display:none;max-width:280px;z-index:9;
+    background:rgba(14,20,28,.96);border:1px solid #2d4157;border-radius:7px;padding:8px 10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.55);font-size:11.5px;line-height:1.6}
+  #tip .tt-title{font-family:ui-monospace,Consolas,monospace;color:#8fb6d6;font-size:10.5px}
+  #tip .tt-rate{font-family:ui-monospace,Consolas,monospace;color:#ffd479;font-size:13px;font-weight:600}
+  #tip .tt-sub{font-family:ui-monospace,Consolas,monospace;color:#7f8b9b;font-size:10.5px}
+  #tip .tt-names{color:#cfdced;margin-top:4px;word-break:break-word}
+  .legend{display:flex;gap:12px;font-size:11px;color:#a9b8c9;margin-top:8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <h1>Dehydrated <em>· 水分消耗速率曲面</em></h1>
+    <div class="sub">拖动滑块实时修改公式参数（双击滑块恢复默认；右侧数值可直接输入）</div>
+
+    <div class="formula">
+      <b>rate</b>(t, r) = modifierT(t) / modifierR(r)<br>
+      <b>modifierT</b> = clamp((t + T_SHIFT) · T_SCALE)² · T_MODIFIER + T_CONSTANT<br>
+      <b>modifierR</b> = clamp(e^((r + R_SHIFT) · R_SCALE) · R_MODIFIER + R_CONSTANT)
+    </div>
+
+    <div class="group-title"><span>温度项 T</span><span>6 个参数</span></div>
+    <div id="paramsT"></div>
+
+    <div class="group-title"><span>湿度项 R</span><span>6 个参数</span></div>
+    <div id="paramsR"></div>
+
+    <div class="group-title"><span>视图</span><span>z 轴 0 ~ Z_MAX</span></div>
+    <div id="paramsZ"></div>
+
+    <div class="btnrow">
+      <button id="resetBtn">恢复默认</button>
+    </div>
+    <div class="sub" style="margin-top:7px">
+      z 轴下限固定为 0，上限由 Z_MAX 控制；超出范围的曲面与群系点不显示。
+      曲面上的等值线为 rate 的截面，悬停圆点或表格行可高亮对应群系。
+    </div>
+
+    <div class="group-title"><span>群系（含注释掉的）</span><span id="biomeCount"></span></div>
+    <div class="legend">
+      <span><i style="background:#6ec6ff"></i>overworld</span>
+      <span><i style="background:#ff7a59"></i>nether</span>
+      <span><i style="background:#c9a6ff"></i>end</span>
+      <span><i style="background:#ffe066"></i>多维度共享</span>
+    </div>
+    <div id="tableWrap">
+      <table>
+        <thead><tr><th>群系</th><th>T</th><th>R</th><th>rate</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint">拖动旋转 · 滚轮缩放 · 双击复位 · 悬停查看群系</div>
+    <div id="tip"></div>
+  </main>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ============================================================
+   1. 数据 —— 与 caculate_hydration_consuming_rate.py 完全一致
+   （包含文件中被注释掉的群系）
+   ============================================================ */
+const BIOMES = [
+  // ---- Overworld ----
+  ['ocean','overworld',0.5,0.5],
+  ['deep_ocean','overworld',0.5,0.5],
+  ['warm_ocean','overworld',0.5,0.5],
+  ['lukewarm_ocean','overworld',0.5,0.5],
+  ['deep_lukewarm_ocean','overworld',0.5,0.5],
+  ['cold_ocean','overworld',0.5,0.5],
+  ['deep_cold_ocean','overworld',0.5,0.5],
+  ['frozen_ocean','overworld',0.0,0.5],
+  ['deep_frozen_ocean','overworld',0.5,0.5],
+  ['mushroom_fields','overworld',0.9,1.0],
+  ['jagged_peaks','overworld',-0.7,0.9],
+  ['frozen_peaks','overworld',-0.7,0.9],
+  ['stony_peaks','overworld',1.0,0.3],
+  ['meadow','overworld',0.5,0.8],
+  ['cherry_grove','overworld',0.5,0.8],
+  ['grove','overworld',-0.2,0.8],
+  ['snowy_slopes','overworld',-0.3,0.9],
+  ['windswept_hills','overworld',0.2,0.3],
+  ['windswept_gravelly_hills','overworld',0.2,0.3],
+  ['windswept_forest','overworld',0.2,0.3],
+  ['forest','overworld',0.7,0.8],
+  ['flower_forest','overworld',0.7,0.8],
+  ['taiga','overworld',0.25,0.8],
+  ['old_growth_pine_taiga','overworld',0.3,0.8],
+  ['old_growth_spruce_taiga','overworld',0.25,0.8],
+  ['snowy_taiga','overworld',-0.5,0.4],
+  ['birch_forest','overworld',0.6,0.6],
+  ['old_growth_birch_forest','overworld',0.6,0.6],
+  ['dark_forest','overworld',0.7,0.8],
+  ['jungle','overworld',0.95,0.9],
+  ['sparse_jungle','overworld',0.95,0.8],
+  ['bamboo_jungle','overworld',0.95,0.9],
+  ['river','overworld',0.5,0.5],
+  ['frozen_river','overworld',0.0,0.5],
+  ['swamp','overworld',0.8,0.9],
+  ['mangrove_swamp','overworld',0.8,0.9],
+  ['beach','overworld',0.8,0.4],
+  ['snowy_beach','overworld',0.05,0.3],
+  ['stony_shore','overworld',0.2,0.3],
+  ['plains','overworld',0.8,0.4],
+  ['sunflower_plains','overworld',0.8,0.4],
+  ['snowy_plains','overworld',0.0,0.5],
+  ['ice_spikes','overworld',0.0,0.5],
+  ['desert','overworld',2.0,0.0],
+  ['savanna','overworld',2.0,0.0],
+  ['savanna_plateau','overworld',2.0,0.0],
+  ['windswept_savanna','overworld',2.0,0.0],
+  ['badlands','overworld',2.0,0.0],
+  ['wooded_badlands','overworld',2.0,0.0],
+  ['eroded_badlands','overworld',2.0,0.0],
+  ['deep_dark','overworld',0.8,0.4],
+  ['dripstone_caves','overworld',0.8,0.4],
+  ['lush_caves','overworld',0.5,0.5],
+  ['the_void','overworld',0.5,0.5],
+  // ---- Nether ----
+  ['nether_wastes','nether',2.0,0.0],
+  ['soul_sand_valley','nether',2.0,0.0],
+  ['crimson_forest','nether',2.0,0.0],
+  ['warped_forest','nether',2.0,0.0],
+  ['basalt_deltas','nether',2.0,0.0],
+  // ---- The End ----
+  ['the_end','end',0.5,0.5],
+  ['small_end_islands','end',0.5,0.5],
+  ['end_midlands','end',0.5,0.5],
+  ['end_highlands','end',0.5,0.5],
+  ['end_barrens','end',0.5,0.5]
+];
+
+const DIM_COLORS = { overworld:'#6ec6ff', nether:'#ff7a59', end:'#c9a6ff' };
+
+/* ============================================================
+   2. 参数定义
+   ============================================================ */
+const PARAM_DEFS = [
+  { key:'T_SHIFT',    min:-10, max:10, step:0.05, def:-0.8, group:'T' },
+  { key:'T_SCALE',    min:-10, max:10, step:0.05, def: 1.0, group:'T' },
+  { key:'T_MODIFIER', min:-10, max:10, step:0.05, def: 1.0, group:'T' },
+  { key:'T_CONSTANT', min:-10, max:10, step:0.05, def: 0.0, group:'T' },
+  { key:'T_MAX',      min:-10, max:10, step:0.05, def: 5.0, group:'T' },
+  { key:'T_MIN',      min:-10, max:10, step:0.05, def: 0.3, group:'T' },
+  { key:'R_SHIFT',    min:-10, max:10, step:0.05, def:-0.5, group:'R' },
+  { key:'R_SCALE',    min:-10, max:10, step:0.05, def: 1.5, group:'R' },
+  { key:'R_MODIFIER', min:-10, max:10, step:0.05, def: 1.0, group:'R' },
+  { key:'R_CONSTANT', min:-10, max:10, step:0.05, def: 0.0, group:'R' },
+  { key:'R_MAX',      min:-10, max:10, step:0.05, def: 5.0, group:'R' },
+  { key:'R_MIN',      min:-10, max:10, step:0.05, def: 0.3, group:'R' },
+  { key:'Z_MAX',      min:0.1, max:20, step:0.1,  def: 5.0, group:'Z' }
+];
+
+const params = {};
+for (const d of PARAM_DEFS) params[d.key] = d.def;
+
+/* ============================================================
+   3. 公式（与 Python 完全一致）
+   ============================================================ */
+function modifierT(t, p) {
+  let v = (t + p.T_SHIFT) * p.T_SCALE;
+  v = v * v * p.T_MODIFIER + p.T_CONSTANT;
+  if (v > p.T_MAX) return p.T_MAX;
+  if (v < p.T_MIN) return p.T_MIN;
+  return v;
+}
+function modifierR(r, p) {
+  let v = Math.exp((r + p.R_SHIFT) * p.R_SCALE) * p.R_MODIFIER + p.R_CONSTANT;
+  if (v > p.R_MAX) return p.R_MAX;
+  if (v < p.R_MIN) return p.R_MIN;
+  return v;
+}
+function calcM(t, r, p) {
+  const mt = modifierT(t, p);
+  const mr = modifierR(r, p);
+  let rate;
+  if (mr === 0) rate = mt === 0 ? NaN : (mt > 0 ? Infinity : -Infinity);
+  else rate = mt / mr;
+  return { mt, mr, rate };
+}
+function calcRate(t, r, p) { return calcM(t, r, p).rate; }
+
+/* ============================================================
+   4. 坐标域 / z 轴范围
+   ============================================================ */
+const DOMAIN = { t0:-1.0, t1:2.4, r0:-0.2, r1:1.2 };
+
+const NT = 46, NR = 38;             // 曲面网格分辨率
+
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const worldT = t => -1 + 2 * (t - DOMAIN.t0) / (DOMAIN.t1 - DOMAIN.t0);
+const worldR = r => -1 + 2 * (r - DOMAIN.r0) / (DOMAIN.r1 - DOMAIN.r0);
+
+// z 轴：下限固定 0，上限由 Z_MAX 滑块给出；超出 [0, Z_MAX] 的部分不绘制
+const zTop = () => Math.max(1e-6, params.Z_MAX);
+function zNorm(rate) { return rate / zTop(); }   // 可能超出 [0,1]，渲染时据此裁剪
+function zTicksList() { return niceTicks(0, zTop(), 5); }
+
+/* 坐标轴刻度辅助 */
+function niceTicks(lo, hi, n) {
+  const span = hi - lo;
+  if (!(span > 0)) return [lo];
+  const raw = span / n;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  const out = [];
+  for (let k = Math.ceil(lo / step); k * step <= hi + step * 1e-6; k++) {
+    out.push(+((k * step).toPrecision(12)));
+  }
+  return out;
+}
+
+/* ============================================================
+   5. 颜色映射（viridis）
+   ============================================================ */
+const CMAP = [
+  [ 68,  1, 84], [ 72, 35,116], [ 64, 67,135], [ 52, 94,141], [ 41,120,142],
+  [ 32,144,140], [ 34,167,132], [ 68,190,112], [135,207, 84], [253,231, 37]
+];
+function cmap(u) {
+  u = clamp(u, 0, 1);
+  const x = u * (CMAP.length - 1);
+  const i = Math.min(CMAP.length - 2, Math.floor(x));
+  const f = x - i, a = CMAP[i], b = CMAP[i + 1];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+
+/* ============================================================
+   6. 群系分组（同一 (t, r) 的群系合并为一个标记）
+   ============================================================ */
+const BIOME_GROUPS = (() => {
+  const map = new Map();
+  for (const [name, dim, t, r] of BIOMES) {
+    const key = t + '|' + r;
+    let g = map.get(key);
+    if (!g) { g = { key, t, r, names: [], dims: new Set() }; map.set(key, g); }
+    g.names.push(name);
+    g.dims.add(dim);
+  }
+  for (const g of map.values()) {
+    g.color = g.dims.size > 1 ? '#ffe066' : DIM_COLORS[[...g.dims][0]];
+  }
+  return [...map.values()].sort((a, b) => a.t - b.t || a.r - b.r);
+})();
+
+/* ============================================================
+   7. 画布 / 三维投影
+   ============================================================ */
+const stage = document.getElementById('stage');
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const tipEl = document.getElementById('tip');
+
+let W = 0, H = 0, DPR = 1;
+const view = { yaw: -0.72, pitch: 0.46, dist: 4.05, zoom: 1 };
+
+function resize() {
+  const rect = stage.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, Math.round(rect.width));
+  H = Math.max(1, Math.round(rect.height));
+  cv.width = Math.round(W * DPR);
+  cv.height = Math.round(H * DPR);
+  cv.style.width = W + 'px';
+  cv.style.height = H + 'px';
+}
+
+function project(x, y, z) {
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+  const X = x * cy + y * sy;
+  const Y = -x * sy + y * cy;
+  const cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  const Y2 = Y * cp + z * sp;
+  const Z2 = -Y * sp + z * cp;
+  const depth = view.dist - Z2;
+  const f = Math.min(W, H) * 0.92 * view.zoom;
+  const s = f / Math.max(depth, 0.05);
+  return { x: W / 2 + X * s, y: H / 2 - Y2 * s, depth, s };
+}
+
+/* ============================================================
+   8. 渲染
+   ============================================================ */
+const LIGHT = (() => {
+  const v = [-0.36, -0.52, 0.78];
+  const l = Math.hypot(v[0], v[1], v[2]);
+  return [v[0] / l, v[1] / l, v[2] / l];
+})();
+
+let hitMarkers = [];
+let hoverKey = null;
+
+/* Sutherland–Hodgman：把多边形裁到 lo <= v <= hi 区间 */
+function clipPoly(pw, pv, lo, hi) {
+  const cut = (w, v, bound, keepAbove) => {
+    const ow = [], ov = [];
+    const n = w.length;
+    for (let k = 0; k < n; k++) {
+      const w0 = w[k], v0 = v[k];
+      const w1 = w[(k + 1) % n], v1 = v[(k + 1) % n];
+      const in0 = keepAbove ? v0 >= bound : v0 <= bound;
+      const in1 = keepAbove ? v1 >= bound : v1 <= bound;
+      if (in0) { ow.push(w0); ov.push(v0); }
+      if (in0 !== in1) {
+        const t = (bound - v0) / (v1 - v0);
+        ow.push({
+          x: w0.x + (w1.x - w0.x) * t,
+          y: w0.y + (w1.y - w0.y) * t,
+          z: w0.z + (w1.z - w0.z) * t
+        });
+        ov.push(bound);
+      }
+    }
+    return { w: ow, v: ov };
+  };
+  let r = cut(pw, pv, lo, true);
+  r = cut(r.w, r.v, hi, false);
+  return r;
+}
+
+function render() {
+  if (!W || !H) resize();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#080c12');
+  bg.addColorStop(1, '#101923');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  /* ---- 网格取值 ---- */
+  const zT = zTop();
+  const zn = [];
+  for (let i = 0; i <= NT; i++) {
+    const t = DOMAIN.t0 + (DOMAIN.t1 - DOMAIN.t0) * i / NT;
+    const row = new Float64Array(NR + 1);
+    for (let j = 0; j <= NR; j++) {
+      const r = DOMAIN.r0 + (DOMAIN.r1 - DOMAIN.r0) * j / NR;
+      const v = calcRate(t, r, params);
+      // 非有限值当作远离范围处理，使其被裁掉
+      row[j] = Number.isFinite(v) ? v / zT : 1e6;
+    }
+    zn.push(row);
+  }
+
+  /* ---- 顶点世界坐标 / 投影 ---- */
+  const W3 = [], P = [];
+  for (let i = 0; i <= NT; i++) {
+    const rw = [], rp = [];
+    const x = -1 + 2 * i / NT;
+    for (let j = 0; j <= NR; j++) {
+      const y = -1 + 2 * j / NR;
+      const z = -1 + 2 * zn[i][j];
+      rw.push({ x, y, z });
+      rp.push(project(x, y, z));
+    }
+    W3.push(rw); P.push(rp);
+  }
+
+  /* ---- 图元收集 ---- */
+  const prims = [];
+  const dx = 2 / NT, dy = 2 / NR;
+
+  for (let i = 0; i < NT; i++) {
+    for (let j = 0; j < NR; j++) {
+      const v00 = zn[i][j], v10 = zn[i + 1][j];
+      const v11 = zn[i + 1][j + 1], v01 = zn[i][j + 1];
+      const in00 = v00 >= 0 && v00 <= 1, in10 = v10 >= 0 && v10 <= 1;
+      const in11 = v11 >= 0 && v11 <= 1, in01 = v01 >= 0 && v01 <= 1;
+      const nIn = (in00 ? 1 : 0) + (in10 ? 1 : 0) + (in11 ? 1 : 0) + (in01 ? 1 : 0);
+      if (nIn === 0) continue;                 // 整片超出范围 → 不显示
+
+      const a = P[i][j], b = P[i + 1][j], c = P[i + 1][j + 1], d = P[i][j + 1];
+      let pts, uAvg;
+      if (nIn === 4) {
+        pts = [a, b, c, d];
+        uAvg = (v00 + v10 + v11 + v01) * 0.25;
+      } else {
+        // 部分超出 → 沿 z = 0 / z = Z_MAX 两个平面裁剪
+        const qw = [W3[i][j], W3[i + 1][j], W3[i + 1][j + 1], W3[i][j + 1]];
+        const qv = [v00, v10, v11, v01];
+        const cl = clipPoly(qw, qv, 0, 1);
+        if (cl.w.length < 3) continue;
+        pts = cl.w.map(p => project(p.x, p.y, p.z));
+        uAvg = cl.v.reduce((s, x) => s + x, 0) / cl.v.length;
+      }
+
+      let depth = 0;
+      for (const p of pts) depth += p.depth;
+      depth /= pts.length;
+
+      // 法线（对用于裁剪的极端值做限制，避免法线失真）
+      const n00 = clamp(v00, -1, 2), n10 = clamp(v10, -1, 2), n01 = clamp(v01, -1, 2);
+      const e1z = 2 * (n10 - n00), e2z = 2 * (n01 - n00);
+      let nx = -e1z * dy, ny = -dx * e2z, nz = dx * dy;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const diff = Math.abs(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
+      const shade = 0.52 + 0.56 * diff;
+
+      const col = cmap(clamp(uAvg, 0, 1));
+      const style = 'rgb(' + Math.round(clamp(col[0] * shade, 0, 255)) + ',' +
+                              Math.round(clamp(col[1] * shade, 0, 255)) + ',' +
+                              Math.round(clamp(col[2] * shade, 0, 255)) + ')';
+      prims.push({ kind: 0, depth, pts, style });
+
+      // 等值线：在网格边上插值求穿越点，两两相连（仅完整面片）
+      if (nIn !== 4) continue;
+      const LV = 12;
+      const f00 = v00 * LV, f10 = v10 * LV, f11 = v11 * LV, f01 = v01 * LV;
+      const cpts = [];
+      const cross = (fa, fb, pa, pb) => {
+        const la = Math.floor(fa), lb = Math.floor(fb);
+        if (la === lb) return;
+        const lv = Math.max(la, lb);
+        const tt = (lv - fa) / (fb - fa);
+        if (tt >= 0 && tt <= 1) {
+          cpts.push({ x: pa.x + (pb.x - pa.x) * tt, y: pa.y + (pb.y - pa.y) * tt });
+        }
+      };
+      cross(f00, f10, a, b);
+      cross(f10, f11, b, c);
+      cross(f11, f01, c, d);
+      cross(f01, f00, d, a);
+      const ld = depth - 1e-6;
+      for (let k = 0; k + 1 < cpts.length; k += 2) {
+        prims.push({ kind: 1, depth: ld, p1: cpts[k], p2: cpts[k + 1] });
+      }
+    }
+  }
+
+  /* ---- 群系标靶 ---- */
+  hitMarkers = [];
+  const marks = [];
+  for (const g of BIOME_GROUPS) {
+    const x = worldT(g.t), y = worldR(g.r);
+    const u = zNorm(calcRate(g.t, g.r, params));
+    if (!(u >= 0 && u <= 1)) continue;          // 超出 z 范围 → 不显示
+    const top = project(x, y, -1 + 2 * u + 0.02);
+    const rad = clamp(0.026 * top.s, 3.4, 10.5);
+    const hl = (g.key === hoverKey);
+
+    marks.push({
+      depth: top.depth, x: top.x, y: top.y, r: rad,
+      color: g.color, hl, count: g.names.length
+    });
+    hitMarkers.push({ x: top.x, y: top.y, r: rad, key: g.key });
+  }
+
+  /* ---- 深度排序后绘制曲面 ---- */
+  prims.sort((p, q) => q.depth - p.depth);
+
+  ctx.lineJoin = 'round';
+  for (const p of prims) {
+    if (p.kind === 0) {
+      ctx.beginPath();
+      ctx.moveTo(p.pts[0].x, p.pts[0].y);
+      for (let k = 1; k < p.pts.length; k++) ctx.lineTo(p.pts[k].x, p.pts[k].y);
+      ctx.closePath();
+      ctx.fillStyle = p.style;
+      ctx.fill();
+      ctx.strokeStyle = p.style;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(p.p1.x, p.p1.y);
+      ctx.lineTo(p.p2.x, p.p2.y);
+      ctx.strokeStyle = 'rgba(6,10,18,0.40)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+  }
+
+  /* ---- 标记层（始终可见，避免被面片遮挡） ---- */
+  marks.sort((p, q) => q.depth - p.depth);
+  for (const p of marks) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r + 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(6,10,16,0.55)';
+    ctx.fill();
+
+    if (p.hl) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r + 4.5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,12,18,0.9)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(p.x - p.r * 0.3, p.y - p.r * 0.35, p.r * 0.32, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fill();
+
+    if (p.count > 1) {
+      ctx.font = '10px ui-monospace,Consolas,monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillText('×' + p.count, p.x + p.r + 3.5, p.y - p.r - 1.5);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillText('×' + p.count, p.x + p.r + 3, p.y - p.r - 2);
+    }
+  }
+
+  drawFrame();
+  drawColorbar();
+}
+
+/* ---- 坐标系 ---- */
+function drawFrame() {
+  const center = project(0, 0, 0);
+  const E = [
+    [[-1,-1,-1],[ 1,-1,-1]], [[-1,-1,-1],[-1, 1,-1]], [[-1,-1,-1],[-1,-1, 1]],
+    [[ 1,-1,-1],[ 1, 1,-1]], [[ 1,-1,-1],[ 1,-1, 1]], [[-1, 1,-1],[ 1, 1,-1]],
+    [[-1, 1,-1],[-1, 1, 1]], [[-1,-1, 1],[ 1,-1, 1]], [[-1,-1, 1],[-1, 1, 1]],
+    [[ 1, 1,-1],[ 1, 1, 1]], [[ 1,-1, 1],[ 1, 1, 1]], [[-1, 1, 1],[ 1, 1, 1]]
+  ];
+  ctx.beginPath();
+  for (const [a, b] of E) {
+    const pa = project(a[0], a[1], a[2]), pb = project(b[0], b[1], b[2]);
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+  }
+  ctx.strokeStyle = 'rgba(120,150,185,0.16)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.font = '10.5px ui-monospace,Consolas,monospace';
+  ctx.fillStyle = 'rgba(165,190,215,0.92)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // 向外偏移写字
+  const out = (p, txt, off) => {
+    const dx = p.x - center.x, dy = p.y - center.y;
+    const L = Math.hypot(dx, dy) || 1;
+    ctx.fillText(txt, p.x + dx / L * off, p.y + dy / L * off);
+  };
+
+  // t 轴：选屏幕最靠下的底边
+  const tE = [-1, 1].map(yv => {
+    const a = project(-1, yv, -1), b = project(1, yv, -1);
+    return { yv, my: (a.y + b.y) / 2 };
+  }).sort((p, q) => q.my - p.my)[0];
+  for (let tv = -1; tv <= 2; tv += 1) {
+    out(project(worldT(tv), tE.yv, -1), 't=' + tv, 16);
+  }
+
+  // r 轴：选屏幕最靠下的底边
+  const rE = [-1, 1].map(xv => {
+    const a = project(xv, -1, -1), b = project(xv, 1, -1);
+    return { xv, my: (a.y + b.y) / 2 };
+  }).sort((p, q) => q.my - p.my)[0];
+  for (const rv of [0, 0.5, 1]) {
+    out(project(rE.xv, worldR(rv), -1), 'r=' + rv, 16);
+  }
+
+  // z 轴：选屏幕最靠左的竖直边
+  const zE = [[-1,-1],[-1,1],[1,-1],[1,1]]
+    .map(([xv, yv]) => ({ xv, yv, px: project(xv, yv, -1).x }))
+    .sort((p, q) => p.px - q.px)[0];
+  const zTicks = zTicksList();
+  for (const zv of zTicks) {
+    const z = -1 + 2 * zNorm(zv);
+    out(project(zE.xv, zE.yv, z), fmtNum(zv), 16);
+  }
+
+  // 轴名
+  ctx.fillStyle = 'rgba(120,185,240,0.95)';
+  ctx.font = 'bold 11px ui-monospace,Consolas,monospace';
+  out(project(1, tE.yv, -1), 't', 30);
+  out(project(rE.xv, 1, -1), 'r', 30);
+  out(project(zE.xv, zE.yv, 1), 'rate', 26);
+}
+
+/* ---- 色标 ---- */
+function drawColorbar() {
+  const barW = 13;
+  const barH = Math.min(230, H * 0.5);
+  const x = W - 62, y = (H - barH) / 2;
+
+  const g = ctx.createLinearGradient(0, y + barH, 0, y);
+  for (let k = 0; k <= 8; k++) {
+    const c = cmap(k / 8).map(Math.round);
+    g.addColorStop(k / 8, 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, barW, barH);
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, barW - 1, barH - 1);
+
+  ctx.font = '10px ui-monospace,Consolas,monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(190,205,220,0.85)';
+  const ticks = zTicksList();
+  for (const v of ticks) {
+    const u = zNorm(v);
+    const ty = y + barH - u * barH;
+    ctx.fillStyle = 'rgba(140,175,205,0.7)';
+    ctx.fillRect(x + barW, ty - 0.5, 4, 1);
+    ctx.fillStyle = 'rgba(190,205,220,0.85)';
+    ctx.fillText(fmtNum(v), x + barW + 7, ty);
+  }
+  ctx.fillStyle = 'rgba(150,180,210,0.9)';
+  ctx.textAlign = 'left';
+  ctx.fillText('rate', x - 4, y - 12);
+}
+
+function fmtNum(v) {
+  if (!isFinite(v)) return '∞';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  if (a >= 10) return v.toFixed(0);
+  if (a >= 1) return (+v.toFixed(2)).toString();
+  if (a >= 0.01) return (+v.toFixed(3)).toString();
+  return v.toExponential(1);
+}
+
+/* ============================================================
+   9. 交互：旋转 / 缩放 / 悬停
+   ============================================================ */
+let drag = null;
+
+cv.addEventListener('pointerdown', e => {
+  drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, pitch: view.pitch };
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  hideTip();
+});
+
+cv.addEventListener('pointermove', e => {
+  if (drag) {
+    view.yaw = drag.yaw + (e.clientX - drag.x) * 0.0085;
+    view.pitch = clamp(drag.pitch + (e.clientY - drag.y) * 0.0085, -1.45, 1.45);
+    requestRender();
+  } else {
+    hoverTest(e);
+  }
+});
+
+function endDrag(e) {
+  if (!drag) return;
+  drag = null;
+  try { cv.releasePointerCapture(e.pointerId); } catch (_) {}
+}
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('pointerleave', () => { hideTip(); setHover(null); });
+
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  view.zoom = clamp(view.zoom * Math.exp(-e.deltaY * 0.0014), 0.45, 3.5);
+  requestRender();
+}, { passive: false });
+
+cv.addEventListener('dblclick', () => {
+  view.yaw = -0.72; view.pitch = 0.46; view.zoom = 1;
+  requestRender();
+});
+
+function hoverTest(e) {
+  const rect = cv.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  let best = null, bestD = Infinity;
+  for (const m of hitMarkers) {
+    const d = Math.hypot(m.x - mx, m.y - my);
+    if (d <= Math.max(m.r + 8, 13) && d < bestD) { bestD = d; best = m; }
+  }
+  if (!best) { hideTip(); setHover(null); return; }
+  setHover(best.key);
+  showTip(best.key, mx, my);
+}
+
+function showTip(key, mx, my) {
+  const g = BIOME_GROUPS.find(x => x.key === key);
+  if (!g) { hideTip(); return; }
+  const { mt, mr, rate } = calcM(g.t, g.r, params);
+  tipEl.innerHTML =
+    '<div class="tt-title">t = ' + g.t + ' &nbsp; r = ' + g.r + '</div>' +
+    '<div class="tt-rate">rate = ' + fmtRate(rate) + '</div>' +
+    '<div class="tt-sub">modifierT = ' + mt.toFixed(4) + ' &nbsp; modifierR = ' + mr.toFixed(4) + '</div>' +
+    '<div class="tt-names">' + g.names.join(', ') + ' <span style="color:#7f8b9b">(' + g.names.length + ')</span></div>';
+  tipEl.style.display = 'block';
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  let px = mx + 18, py = my + 14;
+  if (px + w > W - 8) px = mx - w - 14;
+  if (py + h > H - 8) py = H - h - 8;
+  if (px < 8) px = 8;
+  if (py < 8) py = 8;
+  tipEl.style.left = px + 'px';
+  tipEl.style.top = py + 'px';
+}
+function hideTip() { tipEl.style.display = 'none'; }
+
+function setHover(key) {
+  if (hoverKey === key) return;
+  hoverKey = key;
+  updateRowHighlight();
+  requestRender();
+}
+
+function fmtRate(v) {
+  if (!isFinite(v)) return '∞';
+  if (Number.isNaN(v)) return '—';
+  return v.toFixed(4);
+}
+
+/* ============================================================
+   10. 控件构建
+   ============================================================ */
+const inputs = {};
+const valLabels = {};
+const boxT = document.getElementById('paramsT');
+const boxR = document.getElementById('paramsR');
+const boxZ = document.getElementById('paramsZ');
+
+// 统一设置一个参数：写入 params / 滑块 / 数值框
+function applyValue(d, v) {
+  const c = clamp(v, d.min, d.max);
+  params[d.key] = c;
+  inputs[d.key].value = c;
+  valLabels[d.key].value = c.toFixed(2);
+  onParamChange();
+}
+
+for (const d of PARAM_DEFS) {
+  const wrap = document.createElement('div');
+  wrap.className = 'param';
+
+  const top = document.createElement('div');
+  top.className = 'top';
+  const nameEl = document.createElement('span');
+  nameEl.textContent = d.key;
+
+  const valEl = document.createElement('input');
+  valEl.type = 'number';
+  valEl.className = 'val';
+  valEl.step = d.step;
+  valEl.min = d.min;
+  valEl.max = d.max;
+  valEl.value = d.def.toFixed(2);
+  valEl.title = d.key + '：可直接输入（' + d.min + ' ~ ' + d.max + '）';
+
+  top.appendChild(nameEl);
+  top.appendChild(valEl);
+
+  const inp = document.createElement('input');
+  inp.type = 'range';
+  inp.min = d.min; inp.max = d.max; inp.step = d.step; inp.value = d.def;
+  inp.title = d.key + ' ∈ [' + d.min + ', ' + d.max + ']（双击恢复默认 ' + d.def + '）';
+
+  // 拖动滑块
+  inp.addEventListener('input', () => {
+    params[d.key] = parseFloat(inp.value);
+    valEl.value = params[d.key].toFixed(2);
+    onParamChange();
+  });
+
+  // 双击滑块 → 回到默认值
+  inp.addEventListener('dblclick', () => applyValue(d, d.def));
+
+  // 直接输入数值
+  valEl.addEventListener('input', () => {
+    const v = parseFloat(valEl.value);
+    if (!isFinite(v)) return;               // 输入中的 "-" / "1." 等
+    params[d.key] = clamp(v, d.min, d.max);
+    inp.value = params[d.key];
+    onParamChange();
+  });
+  valEl.addEventListener('change', () => {
+    const v = parseFloat(valEl.value);
+    applyValue(d, isFinite(v) ? v : params[d.key]);
+  });
+  valEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); valEl.blur(); }
+  });
+
+  wrap.appendChild(top);
+  wrap.appendChild(inp);
+  const box = d.group === 'T' ? boxT : (d.group === 'R' ? boxR : boxZ);
+  box.appendChild(wrap);
+
+  inputs[d.key] = inp;
+  valLabels[d.key] = valEl;
+}
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  for (const d of PARAM_DEFS) {
+    params[d.key] = d.def;
+    inputs[d.key].value = d.def;
+    valLabels[d.key].value = d.def.toFixed(2);
+  }
+  onParamChange();
+});
+
+/* ============================================================
+   11. 群系表格
+   ============================================================ */
+const tbody = document.getElementById('tbody');
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function updateTable() {
+  const rows = BIOME_GROUPS.map(g => {
+    const m = calcM(g.t, g.r, params);
+    return { g, mt: m.mt, mr: m.mr, rate: m.rate };
+  }).sort((a, b) => a.rate - b.rate);
+
+  let html = '';
+  for (const row of rows) {
+    const g = row.g;
+    const label = g.names.length > 1
+      ? escapeHtml(g.names[0]) + ' <span style="color:#7f8b9b">等 ' + g.names.length + ' 个</span>'
+      : escapeHtml(g.names[0]);
+    html += '<tr data-key="' + escapeHtml(g.key) + '" title="' + escapeHtml(g.names.join(', ')) + '">' +
+              '<td><span class="dot" style="background:' + g.color + '"></span>' + label + '</td>' +
+              '<td>' + g.t.toFixed(2) + '</td>' +
+              '<td>' + g.r.toFixed(2) + '</td>' +
+              '<td>' + fmtRate(row.rate) + '</td>' +
+            '</tr>';
+  }
+  tbody.innerHTML = html;
+
+  document.getElementById('biomeCount').textContent =
+    BIOMES.length + ' 群系 / ' + BIOME_GROUPS.length + ' 种气候';
+
+  updateRowHighlight();
+}
+
+tbody.addEventListener('mouseover', e => {
+  const tr = e.target.closest('tr');
+  if (tr) setHover(tr.getAttribute('data-key'));
+});
+tbody.addEventListener('mouseleave', () => setHover(null));
+
+function updateRowHighlight() {
+  for (const tr of tbody.children) {
+    tr.classList.toggle('hl', tr.getAttribute('data-key') === hoverKey);
+  }
+}
+
+/* ============================================================
+   12. 渲染节流
+   ============================================================ */
+let renderQueued = false;
+function requestRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    render();
+  });
+}
+
+function onParamChange() {
+  updateTable();
+  requestRender();
+}
+
+/* ============================================================
+   13. 启动
+   ============================================================ */
+window.addEventListener('resize', () => { resize(); requestRender(); });
+if (window.ResizeObserver) {
+  new ResizeObserver(() => { resize(); requestRender(); }).observe(stage);
+}
+
+resize();
+updateTable();
+render();
+
+})();
+</script>
+</body>
+</html>
