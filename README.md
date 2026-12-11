@@ -1,6 +1,6 @@
 # Dehydrated
 
-> 本模组的 GUI 部分由 AI 编写，不保证后续维护。
+> 本模组的 GUI 部分由 AI 编写，此部分不保证后续维护。
 
 Dehydrated 是一个 Minecraft Forge Mod，它为游戏添加了一套简单的水量系统，但是并没有添加更复杂的水质、水源净化等内容，也没有修改 MC 原版食物的属性。
 
