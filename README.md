@@ -29,18 +29,20 @@ $$
 `群系系数` 由玩家所在群系的降雨量与温度基准值确定，计算公式为：
 
 $$
-\text{群系系数} = \frac{\operatorname{clamp}\left((T - 0.8)^2,\ 0.3,\ 5\right)}{\operatorname{clamp}\left(e^{2R - 1.0},\ 0.3,\ 5\right)}
+\text{群系系数} = \frac{\operatorname{clamp}\left(\text{T\_MULTIPLIE}\cdot(\text{T\_SCALE}\cdot T + \text{T\_SHIFT})^2 + \text{T\_CONSTANT},\ \text{T\_MIN},\ \text{T\_MAX}\right)}{\operatorname{clamp}\left(\text{R\_MULTIPLIE}\cdot e^{\text{R\_SCALE}\cdot R + \text{R\_SHIFT}} + \text{R\_CONSTANT},\ \text{R\_MIN},\ \text{R\_MAX}\right)}
 $$
 
-> 其中 $T$ 为群系的温度基准值，$R$ 为群系的降雨量，这两个参数均取自群系数据。$e$ 为自然对数的底数。
+> 其中 $T$ 为群系的温度基准值，$R$ 为群系的降雨量，这两个参数均取自群系数据。$e$ 为自然对数的底数。其余参数均可在配置文件的 `DetailedConsumptionRateModifier` 节中设定。
 >
 > $\operatorname{clamp}(x, a, b)$ 的功能是将 $x$ 的值限定在 $[a, b]$ 的范围内，超出范围的数值将被截断到对应界限上
 
 这意味着温度越宜居且降雨量越高的群系中水量消耗越小，寒冷、炎热和干燥的群系均将增加水量消耗。
 
-<todo> 典型群系的数值 </todo>
+在默认配置的情况下，宜居群系（如平原、森林）的水量消耗速率是饱食度的约 0.8 倍，在湿润群系（如沼泽、雨林）约 0.2 倍，在寒冷群系（如冻洋、雪原）约 1.4 倍，在干热群系（如沙漠）约 3.0 倍，在下界则约为 4.5 倍。
 
-你可以通过更改配置文件中 `rateModifier` 和 `superhotDimensionRateModifier` 两项的数值来自定义水量消耗速率。值得注意的是，`superhotDimensionRateModifier` 将在 `rateModifier` 生效的基础上再增加额外的倍率。
+你可以通过更改配置文件中 `HydrationConsumptionModifier` 节中两个参数来自定义消耗速率的全局倍率。
+
+如果想对倍率及其差异有更精细的调整，则可以更改 `DetailedConsumptionRateModifier` 节中的数值。项目仓库中提供了一个 AI 生成的工具 `analysis/hydration_consuming_rate.html` 用于可视化的查看各参数变化对各群系的消耗速率的影响。
 
 ## 已知特性
 

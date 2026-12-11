@@ -93,8 +93,8 @@
 
     <div class="formula">
       <b>rate</b>(t, r) = modifierT(t) / modifierR(r)<br>
-      <b>modifierT</b> = clamp((t + T_SHIFT) · T_SCALE)² · T_MODIFIER + T_CONSTANT<br>
-      <b>modifierR</b> = clamp(e^((r + R_SHIFT) · R_SCALE) · R_MODIFIER + R_CONSTANT)
+      <b>modifierT</b> = clamp((T_SCALE · t + T_SHIFT)² · T_MULTIPLIE + T_CONSTANT)<br>
+      <b>modifierR</b> = clamp(e^(R_SCALE · r + R_SHIFT) · R_MULTIPLIE + R_CONSTANT)
     </div>
 
     <div class="group-title"><span>温度项 T</span><span>6 个参数</span></div>
@@ -220,18 +220,18 @@ const DIM_COLORS = { overworld:'#6ec6ff', nether:'#ff7a59', end:'#c9a6ff' };
    2. 参数定义
    ============================================================ */
 const PARAM_DEFS = [
-  { key:'T_SHIFT',    min:-10, max:10, step:0.05, def:-0.8, group:'T' },
-  { key:'T_SCALE',    min:-10, max:10, step:0.05, def: 1.0, group:'T' },
-  { key:'T_MODIFIER', min:-10, max:10, step:0.05, def: 1.0, group:'T' },
-  { key:'T_CONSTANT', min:-10, max:10, step:0.05, def: 0.0, group:'T' },
-  { key:'T_MAX',      min:-10, max:10, step:0.05, def: 5.0, group:'T' },
-  { key:'T_MIN',      min:-10, max:10, step:0.05, def: 0.3, group:'T' },
-  { key:'R_SHIFT',    min:-10, max:10, step:0.05, def:-0.5, group:'R' },
-  { key:'R_SCALE',    min:-10, max:10, step:0.05, def: 1.5, group:'R' },
-  { key:'R_MODIFIER', min:-10, max:10, step:0.05, def: 1.0, group:'R' },
-  { key:'R_CONSTANT', min:-10, max:10, step:0.05, def: 0.0, group:'R' },
-  { key:'R_MAX',      min:-10, max:10, step:0.05, def: 5.0, group:'R' },
-  { key:'R_MIN',      min:-10, max:10, step:0.05, def: 0.3, group:'R' },
+  { key:'T_SCALE',    min: 0,  max:10, step:0.05, def: 1.2, group:'T' },
+  { key:'T_SHIFT',    min:-10, max:10, step:0.05, def:-0.84, group:'T' },
+  { key:'T_MULTIPLIE', min: 0, max:10, step:0.05, def: 0.5, group:'T' },
+  { key:'T_CONSTANT', min:-10, max:10, step:0.05, def: 1.0, group:'T' },
+  { key:'T_MIN',      min: 0,  max:10, step:0.05, def: 0.3, group:'T' },
+  { key:'T_MAX',      min: 0,  max:10, step:0.05, def: 5.0, group:'T' },
+  { key:'R_SCALE',    min: 0,  max:10, step:0.05, def: 3.0, group:'R' },
+  { key:'R_SHIFT',    min:-10, max:10, step:0.05, def:-1.5, group:'R' },
+  { key:'R_MULTIPLIE', min: 0, max:10, step:0.05, def: 1.0, group:'R' },
+  { key:'R_CONSTANT', min:-10, max:10, step:0.05, def: 0.5, group:'R' },
+  { key:'R_MIN',      min: 0,  max:10, step:0.05, def: 0.3, group:'R' },
+  { key:'R_MAX',      min: 0,  max:10, step:0.05, def: 5.0, group:'R' },
   { key:'Z_MAX',      min:0.1, max:20, step:0.1,  def: 5.0, group:'Z' }
 ];
 
@@ -239,17 +239,17 @@ const params = {};
 for (const d of PARAM_DEFS) params[d.key] = d.def;
 
 /* ============================================================
-   3. 公式（与 Python 完全一致）
+   3. 公式（与 Java 实现一致）
    ============================================================ */
 function modifierT(t, p) {
-  let v = (t + p.T_SHIFT) * p.T_SCALE;
-  v = v * v * p.T_MODIFIER + p.T_CONSTANT;
+  let v = t * p.T_SCALE + p.T_SHIFT;
+  v = v * v * p.T_MULTIPLIE + p.T_CONSTANT;
   if (v > p.T_MAX) return p.T_MAX;
   if (v < p.T_MIN) return p.T_MIN;
   return v;
 }
 function modifierR(r, p) {
-  let v = Math.exp((r + p.R_SHIFT) * p.R_SCALE) * p.R_MODIFIER + p.R_CONSTANT;
+  let v = Math.exp(r * p.R_SCALE + p.R_SHIFT) * p.R_MULTIPLIE + p.R_CONSTANT;
   if (v > p.R_MAX) return p.R_MAX;
   if (v < p.R_MIN) return p.R_MIN;
   return v;

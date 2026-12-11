@@ -37,29 +37,19 @@ public final class HydrationEventHandler {
     }
 
     private static float hcBiomeMidifier(Biome biome) {
-        final float TEMP_OFFSET = -0.8F;
-        final float TEMP_SCALE = 1.0F;
-        final float TEMP_MODIFIER = 1.0F;
-        final float TEMPMOD_MIN = 0.3F;
-        final float TEMPMOD_MAX = 5.0F;
+        double temperture = biome.getBaseTemperature();
+        temperture = ModConfigs.T_SCALE.get() * temperture + ModConfigs.T_SHIFT.get();
+        temperture = Math.pow(temperture, 2);
+        temperture = ModConfigs.T_MULTIPLIE.get() * temperture + ModConfigs.T_CONSTANT.get();
+        temperture = Mth.clamp(temperture, ModConfigs.T_MIN.get(), ModConfigs.T_MAX.get());
 
-        final float HUD_OFFSET = -0.5F;
-        final float HUD_SCALE = 2.0F;
-        final float HUD_MODIFIER = 1.0F;
-        final float HMDMOD_MIN = 0.3F;
-        final float HMDMOD_MAX = 5.0F;
+        double humidity = biome.getModifiedClimateSettings().downfall();
+        humidity = ModConfigs.R_SCALE.get() * humidity + ModConfigs.R_SHIFT.get();
+        humidity = Math.exp(humidity);
+        humidity = ModConfigs.R_MULTIPLIE.get() * humidity + ModConfigs.R_CONSTANT.get();
+        humidity = Mth.clamp(humidity, ModConfigs.R_MIN.get(), ModConfigs.R_MAX.get());
 
-        float temperture = biome.getBaseTemperature();
-        temperture += TEMP_OFFSET;
-        temperture = (float)Math.pow(temperture * TEMP_SCALE, 2) * TEMP_MODIFIER;
-        temperture = Mth.clamp(temperture, TEMPMOD_MIN, TEMPMOD_MAX);
-
-        float humidity = biome.getModifiedClimateSettings().downfall();
-        humidity += HUD_OFFSET;
-        humidity = (float)Math.exp(humidity * HUD_SCALE) * HUD_MODIFIER;
-        humidity = Mth.clamp(humidity, HMDMOD_MIN, HMDMOD_MAX);
-
-        return temperture / humidity;
+        return (float)(temperture / humidity);
     }
 
     private static void onPlayerTickLogic(ServerPlayer player, PlayerHydration hydration) {
@@ -79,8 +69,8 @@ public final class HydrationEventHandler {
             float lastFoodExhaustion = hydration.lastFoodExhaustion == null ? currentFoodExhaustion : hydration.lastFoodExhaustion;
 
             float modifier = 1.0F;
-            modifier *= ModConfigs.HydrationConsumption_rateModifier.get();
-            if (player.level().dimensionType().ultraWarm()) modifier *= ModConfigs.HydrationConsumption_superhotDimensionRateModifier.get();
+            modifier *= ModConfigs.globalConsumptionRateModifier.get();
+            if (player.level().dimensionType().ultraWarm()) modifier *= ModConfigs.superhotDimConsumptionRateModifier.get();
             modifier *= hcBiomeMidifier(player.level().getBiome(player.blockPosition()).value());
 
             float delta = currentFoodExhaustion - lastFoodExhaustion;
